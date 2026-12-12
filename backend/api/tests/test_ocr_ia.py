@@ -32,6 +32,7 @@ KC_TOKEN = 'http://faux-keycloak:8080/realms/ssolab/protocol/openid-connect/toke
 MODAL = 'https://faux--tdfc-ocr.modal.run'
 URL_CLE = f'{HUB}/api/ai/{CLIENT}/key'
 MANAGE_URL = f'/oauth-hub/ai?app={CLIENT}'
+KEYS_URL = '/oauth-hub/keys'
 CLE_MODAL = 'ws-SECRET-modal-0123'
 ID_MODAL = 'wk-ID-modal'
 SECRET_SERVICE_IA = 'secret-du-compte-de-service-ia'
@@ -71,8 +72,8 @@ def cle_ok(endpoints=None):
                      'key_secret': CLE_MODAL, 'endpoints': endpoints or {'ocr': MODAL}})
 
 
-def hub_409(code):
-    return Rep(409, {'code': code, 'detail': 'phrase du hub', 'state': None, 'manage_url': '/oauth-hub/ai'})
+def hub_409(code, state=None):
+    return Rep(409, {'code': code, 'detail': 'phrase du hub', 'state': state, 'manage_url': '/oauth-hub/ai'})
 
 
 def ocr_ok(markdown='# Titre\n\nTexte lu.', pages=2):
@@ -224,22 +225,41 @@ class OcrIATests(SocleTestCase):
         resp = self.ocr()
         self.assertEqual(resp.status_code, 409, resp.content)
         self.assertEqual(resp.json(), {'code': 'ai_not_ready', 'detail': lab_ai._ERRORS['not_ready'][1],
-                                       'manage_url': MANAGE_URL})
+                                       'manage_url': MANAGE_URL,
+                                       'manage_label': "Activer l'IA de cette application"})
         self.assertEqual(self.ia.vers('modal'), [])
+
+    def test_ia_en_construction_409_etat_et_libelle_du_lien(self):
+        # v7 : pendant la construction, l'app ne dit plus « pas activée ».
+        self.reseau_ia(hub=[hub_409('not_ready', 'building')])
+        resp = self.ocr()
+        self.assertEqual(resp.status_code, 409, resp.content)
+        corps = resp.json()
+        self.assertEqual((corps['code'], corps['state'], corps['manage_url'], corps['manage_label']),
+                         ('ai_not_ready', 'building', MANAGE_URL, 'Suivre la construction'))
+        self.assertIn('en cours de construction', corps['detail'])
+        self.assertEqual(self.ia.vers('modal'), [])
+
+    def test_ia_en_echec_de_construction_409_etat_error(self):
+        self.reseau_ia(hub=[hub_409('not_ready', 'error')])
+        corps = self.ocr().json()
+        self.assertEqual((corps['state'], corps['manage_label']), ('error', "Voir l'erreur et relancer"))
 
     def test_service_ocr_absent_de_l_activation_409_ai_not_ready(self):
         self.reseau_ia(hub=[cle_ok(endpoints={'chat': MODAL})])
         resp = self.ocr()
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json()['code'], 'ai_not_ready')
+        self.assertEqual(resp.json()['state'], 'outdated')
         self.assertEqual(self.ia.vers('modal'), [])
 
     def test_budget_atteint_409_avec_lien(self):
         self.reseau_ia(hub=[hub_409('budget_reached')])
         resp = self.ocr()
         self.assertEqual(resp.status_code, 409)
+        # v7 : le remède est « Mes clés » (consommation), pas « Activer ».
         self.assertEqual(resp.json(), {'code': 'ai_budget', 'detail': lab_ai._ERRORS['budget'][1],
-                                       'manage_url': MANAGE_URL})
+                                       'manage_url': KEYS_URL, 'manage_label': 'Voir ma consommation Modal'})
 
     def test_app_non_autorisee_403_sans_lien(self):
         self.reseau_ia(hub=[Rep(403, {'code': 'forbidden'})])
@@ -287,6 +307,81 @@ class OcrIATests(SocleTestCase):
         self.assertEqual(resp.status_code, 502)
         self.assertEqual(resp.json(), {'code': 'ai_bad_response', 'detail': lab_ai._ERRORS['bad_response'][1]})
         self.assertSansSecret(resp, '\n'.join(journal.output))
+
+
+@override_settings(**REGLAGES_IA)
+class AiStatusTests(SocleTestCase):
+    """`GET /api/ai-status/` (vue commune `lab_ai.status_view`, I3 v7) : ce que le bandeau
+    de l'atelier affiche avant tout appel d'IA. Même faux réseau que l'OCR."""
+
+    def setUp(self):
+        super().setUp()
+        lab_ai._forget_service_token()
+        self.addCleanup(lab_ai._forget_service_token)
+        self.ia = FauxIA()
+        p = mock.patch('api.lab_ai.requests.post', side_effect=lambda url, **kw: self.ia(url, **kw))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def etat(self, client=None):
+        return (client or self.alice).get('/api/ai-status/')
+
+    def test_prete_200_sans_cle_ni_appel_modal(self):
+        tok = jeton('alice@exemple.org', sub='sub-alice')
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f'Bearer {tok}')
+        resp = self.etat(c)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json(), {'ready': True, 'code': None, 'state': None})
+        self.assertEqual(resp['Cache-Control'], 'no-store')
+        (_, url, kw), = self.ia.vers('hub')
+        self.assertEqual((url, kw['headers']), (URL_CLE, {'Authorization': f'Bearer {tok}'}))
+        self.assertEqual(self.ia.vers('modal'), [])
+        for secret in SECRETS:
+            self.assertNotIn(secret, resp.content.decode())
+
+    def test_en_construction_200_etat_et_lien(self):
+        self.ia = FauxIA(hub=[hub_409('not_ready', 'building')])
+        resp = self.etat()
+        self.assertEqual(resp.status_code, 200, resp.content)
+        corps = resp.json()
+        self.assertEqual((corps['ready'], corps['code'], corps['state'], corps['manage_url'],
+                          corps['manage_label']),
+                         (False, 'not_ready', 'building', MANAGE_URL, 'Suivre la construction'))
+        self.assertIn('en cours de construction', corps['detail'])
+
+    def test_budget_200_lien_vers_mes_cles(self):
+        self.ia = FauxIA(hub=[hub_409('budget_reached')])
+        corps = self.etat().json()
+        self.assertEqual((corps['ready'], corps['code'], corps['state'], corps['manage_url'],
+                          corps['manage_label']),
+                         (False, 'budget', None, KEYS_URL, 'Voir ma consommation Modal'))
+
+    def test_hub_en_panne_502_corps_uniforme(self):
+        self.ia = FauxIA(hub=[Rep(500)])
+        with self.assertLogs('api.lab_ai', 'WARNING'):
+            resp = self.etat()
+        self.assertEqual(resp.status_code, 502)
+        self.assertEqual(resp.json(), {'code': 'ai_unavailable', 'detail': lab_ai._ERRORS['unavailable'][1]})
+        self.assertEqual(resp['Cache-Control'], 'no-store')
+
+    def test_sans_connexion_refuse_sans_appel(self):
+        # Page publique (check-sso) : le frontend n'appelle pas sans session ; l'API refuse de toute façon.
+        for client in (APIClient(),
+                       self._avec(jeton('alice@exemple.org', azp='admin-cli')),
+                       self._avec(jeton('alice@exemple.org', ['amis']))):
+            with self.subTest():
+                self.assertIn(self.etat(client).status_code, (401, 403))
+        self.assertEqual(self.ia.appels, [])
+
+    def test_post_refuse(self):
+        self.assertEqual(self.alice.post('/api/ai-status/').status_code, 405)
+
+    @staticmethod
+    def _avec(tok):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f'Bearer {tok}')
+        return c
 
 
 class MigrationPurgeTests(TransactionTestCase):

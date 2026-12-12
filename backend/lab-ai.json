@@ -1,6 +1,7 @@
 {
   "version": 1,
   "provider": "modal",
+  "title": "Atelier de fichiers",
   "services": [
     {"name": "ocr", "kind": "ocr", "model": "deepseek-ocr"}
   ]

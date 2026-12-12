@@ -57,7 +57,7 @@ aperçus vidéo, OCR, partage entre deux comptes.
 - [x] Clé Mistral hors du navigateur (chantier « failles », I3) : coffre par compte (`ocr_key_vault`, migration `0006`, `VAULT_ENCRYPTION_KEY`) ; `GET`/`PUT /api/ocr-key/` (`mistral_key_configured` seulement) ; OCR par `POST /api/ocr/` (20 Mo au plus, 413 avant lecture ; PDF, PNG, JPEG, WebP, GIF), le serveur appelle Mistral ; ancienne entrée `mistral_api_key` effacée de `localStorage`. L'OCR demande désormais d'être connecté ; les autres opérations restent anonymes.
   **Remplacé le 2026-12-12 (chantier modal-ia)** : `POST /api/ocr/` appelle l'IA Modal de l'utilisateur (`api/lab_ai.py`, `deepseek-ocr`) ; coffre et route `ocr-key/` retirés (migrations `0008_purger_cles_ocr`, `0009_retirer_coffre_ocr`)
 - [x] Ports liés à `${LAB_BIND_ADDR:-127.0.0.1}`
-- [x] `README.md` : but, traitements, OCR (par le serveur, coffre chiffré), partage, tests
+- [x] `README.md` : but, traitements, OCR (par le serveur, coffre chiffré), partage, tests *(coffre remplacé le 2026-12-12, modal-ia : README réécrit pour l'IA Modal, lots 7 et 8)*
 **Tests à passer avant de clore le lot :**
 - [x] `python manage.py test api.tests.test_coffre` passait (test retiré avec le coffre le 2026-12-12 ; configured seul, chiffré en base, clé d'autrui ni lue ni utilisée, autre `azp` refusé, Mistral simulé recevant la clé du coffre, 413, 502/504)
 - [x] Interception Playwright : aucun en-tête `Authorization` vers une autre origine que l'API — vérifié le 2026-11-01 (lab-runner, `e2e_member`)
@@ -94,9 +94,38 @@ ou partagé garde un partage à lui (partager un fichier n'ouvre jamais les autr
 - [ ] `rattacher_partages_storage --check` conclut « Rien à faire » sur les données réelles après la commande
 **Vérifié le :** 2026-11-15 — `chantiers/tests/essai.sh` (clone `host/storage-hierarchie`) : 101 tests OK ; `makemigrations --check` : rien ; `ng build` OK. Non déployé, commande non jouée sur les données réelles.
 
+## Lot 7 — IA par Modal (modal-ia)   ·   statut : livré
+**Objectif :** l'OCR passe par l'IA du lab — Modal, avec le compte Modal de l'utilisateur, clé remise
+par oauth-hub à chaque appel ; plus aucune clé de fournisseur gardée par l'app (contrat
+`chantiers/modal-ia/` du lab, v6).
+**Tâches :**
+- [x] `POST /api/ocr/` → `lab_ai.ocr(..., user_token=request.auth)` ; PDF, PNG, JPEG (400 sinon), 20 Mo (413), avant tout appel ; erreurs uniformes `ai_<code>`, jamais 500
+- [x] Coffre `OcrKeyVault` et route `ocr-key/` retirés ; clés effacées (`0008_purger_cles_ocr`, puis `0009_retirer_coffre_ocr`)
+- [x] `backend/lab-ai.json` (service `ocr`, `deepseek-ocr`) ; `enregistrer_ia` au démarrage (`CMD` forme v5)
+**Tests à passer avant de clore le lot :**
+- [x] `python manage.py test` : 151 tests (dont `test_ocr_ia`, `test_lab_ai`, purge par migration)
+- [x] `npx ng build` sans erreur
+**Vérifié le :** 2026-12-12 — PR #3 et #4 ; mis en service le 2026-12-12 (déploiement `94743ac`, tests backend `ok`). Non éprouvé : un vrai appel OCR sur Modal.
+
+## Lot 8 — Lisibilité de l'IA (modal-ia v7)   ·   statut : en cours
+**Objectif :** l'utilisateur voit l'état de l'IA avant l'échec, et chaque erreur dit la vraie cause avec
+le bon lien (contrat modal-ia v7.1, § 9).
+**Tâches :**
+- [x] Copies à l'identique du gabarit : `api/lab_ai.py` (I3 v7), `enregistrer_ia.py`, `api/tests/test_lab_ai*.py`, `test_enregistrer_ia.py`, `frontend/src/app/shared/lab-ai/`
+- [x] `GET /api/ai-status/` (`lab_ai.status_view`) ; erreurs par `LabAIError.as_dict()` (`state`, `manage_label`) — `api/ai_errors.py` retiré
+- [x] Atelier : bandeau `<app-ai-status-banner />` en tête (seulement connecté : page publique en `check-sso`) ; erreurs d'OCR par `<app-ai-error>` ; plus aucun libellé de lien écrit en dur ; fenêtre de connexion sans promesse d'IA « activée »
+- [x] `lab-ai.json` : `"title": "Atelier de fichiers"` ; `LAB_AI_WAIT_S`/`LAB_AI_TIMEOUT_S` à 55 + 55 ; `VAULT_ENCRYPTION_KEY` facultative (plus rien ne la lit)
+- [ ] Déploiement par l'architecte, **après** celui d'oauth-hub v7 (un `title` est refusé par un oauth-hub v6)
+**Tests à passer avant de clore le lot :**
+- [x] `python manage.py test` : 174 tests (identité sha256, `ai-status` prête / en construction / budget / panne / sans connexion, 409 `building` et budget de l'OCR avec `state` et `manage_label`)
+- [x] `npx ng build` sans erreur ; `lab-ai.spec.ts` sous Node : 9/9
+- [ ] En navigateur réel après déploiement : bandeau absent hors connexion, présent et juste une fois connecté sans IA activée
+**Vérifié le :** 2026-12-12 — `chantiers/tests/essai.sh` (clone `host/modal-ia-v7-C2-tdfc`) : 174 tests OK ; `ng build` OK (conteneur jetable). Non déployé.
+
 ## Mise en service — chantier « failles » (2026-11-01)
 Les mentions « non déployé » ci-dessus datent d'avant cette mise en service. Image construite pendant
 que l'ancienne tournait, `scripts/app-test.sh` : 73 tests OK, puis `up -d --no-build` ; ports
 publiés sur `127.0.0.1` ; client Keycloak passé en PKCE S256 exigé, URI de retour réduites à celles de
 l'app (`create-app-client.sh --pkce --prune-uris`) ; cloisonnement : aucun test navigateur à dessein (protection dans l'API).
 Restent les vérifications en navigateur réel notées dans les lots (images, coffres de clés, envois).
+*(Coffre de clés remplacé le 2026-12-12, modal-ia : voir lots 7 et 8.)*

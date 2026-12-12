@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import lab_ai, views
 
 urlpatterns = [
     # Collection : liste de mes fichiers (GET) / upload (POST)
@@ -19,4 +19,7 @@ urlpatterns = [
     # OCR par l'IA du lab (Modal, compte de l'utilisateur connecté) — multipart, champ « file ».
     # L'ancienne route de saisie de clé `ocr-key/` est retirée (chantier modal-ia, I4).
     path('ocr/', views.OcrView.as_view()),
+    # État de l'IA du lab pour l'utilisateur connecté (contrat modal-ia, I3 v7) : le bandeau
+    # du frontend l'affiche en tête de l'atelier avant tout appel. Vue commune de lab_ai.py.
+    path('ai-status/', lab_ai.status_view),
 ]

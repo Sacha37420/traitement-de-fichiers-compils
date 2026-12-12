@@ -15,6 +15,8 @@ import { FileOperation, OperationContext, defaultParams } from '../../core/opera
 import { Rect } from '../../core/image-canvas.util';
 import { ImageCropOverlayComponent } from './image-crop-overlay';
 import { PdfPageManagerComponent } from './pdf-page-manager';
+import { AiStatusBannerComponent } from '../lab-ai/ai-status-banner.component';
+import { AiErrorComponent } from '../lab-ai/ai-error.component';
 
 interface FormCtx { file: WorkFile; op: FileOperation; params: Record<string, unknown>; }
 interface OpCtx { file: WorkFile; op: FileOperation; }
@@ -29,7 +31,7 @@ interface MergeCtx { op: FileOperation; order: WorkFile[]; }
 @Component({
   selector: 'app-file-workbench',
   standalone: true,
-  imports: [FormsModule, ImageCropOverlayComponent, PdfPageManagerComponent],
+  imports: [FormsModule, ImageCropOverlayComponent, PdfPageManagerComponent, AiStatusBannerComponent, AiErrorComponent],
   templateUrl: './file-workbench.html',
   styleUrl: './file-workbench.scss',
 })
@@ -48,8 +50,8 @@ export class FileWorkbenchComponent {
   dragOver = signal(false);
   message = signal('');
   error = signal('');
-  /** Lien « Activer l'IA de cette application » (`manage_url` d'une erreur d'OCR). */
-  errorLink = signal('');
+  /** Erreur de l'IA du lab (corps `ai_*` d'une erreur d'OCR), rendue par `<app-ai-error>`. */
+  aiError = signal<unknown>(null);
   private selected = signal<Set<string>>(new Set());
 
   private thumbs = signal<Record<string, string>>({});
@@ -124,8 +126,8 @@ export class FileWorkbenchComponent {
     try {
       await this.store.applyOperation(fileId, op, params, ctx);
     } catch (e) {
-      this.setError(`« ${op.label} » a échoué : ${errMessage(e)}`,
-                    e instanceof OcrError && e.manageUrl ? e.manageUrl : '');
+      if (e instanceof OcrError && e.aiError) this.setError(`« ${op.label} » a échoué.`, e.aiError);
+      else this.setError(`« ${op.label} » a échoué : ${errMessage(e)}`);
     }
   }
 
@@ -157,10 +159,10 @@ export class FileWorkbenchComponent {
 
   login(): void { this.kc.login(); }
 
-  /** Message d'erreur, avec le lien « Activer l'IA » seulement s'il est donné. */
-  private setError(msg: string, link = ''): void {
+  /** Message d'erreur ; `ai` : erreur de l'IA du lab (phrase et lien rendus par le serveur). */
+  private setError(msg: string, ai: unknown = null): void {
     this.error.set(msg);
-    this.errorLink.set(link);
+    this.aiError.set(ai);
   }
 
   // ── Opérations de collection (fusion) ────────────────────────────────────
