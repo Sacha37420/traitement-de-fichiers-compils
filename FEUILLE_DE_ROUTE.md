@@ -20,7 +20,8 @@ python manage.py test
 
 ## Lot 1 — Existant : atelier dans le navigateur, dépôt et partage par email   ·   statut : livré
 **Objectif :** traitements d'images, de PDF et de vidéo dans le navigateur, OCR par Mistral appelé
-depuis le navigateur. Le backend ne sert qu'au dépôt et au partage par email (octets dans `storage`,
+depuis le navigateur *(état d'alors ; OCR par le serveur au lot 4, puis par l'IA Modal de
+l'utilisateur depuis le 2026-12-12)*. Le backend ne sert qu'au dépôt et au partage par email (octets dans `storage`,
 compte de service).
 **Tâches :**
 - [x] Refonte « client-first » (lot 1 du projet) ; fichiers migrés vers `storage` (migration `0004`)
@@ -53,11 +54,12 @@ aperçus vidéo, OCR, partage entre deux comptes.
 - [x] Polices en chemin relatif (`styles.scss:3-11`) ; `pkceMethod: 'S256'`
 - [x] `tokenBases()` dans l'intercepteur : API de l'app et `…/storage-api/api/files` (lus directement par le navigateur) ; `storageUrl` ajouté à `env.js`
 - [x] `check-sso` gardé tel quel (page publique) ; `login()` revient sur la page courante (`redirect-uri.ts` de lab-admin)
-- [x] Clé Mistral hors du navigateur (chantier « failles », I3) : coffre par compte (`ocr_key_vault`, migration `0006`, `VAULT_ENCRYPTION_KEY`) ; `GET`/`PUT /api/ocr-key/` (`mistral_key_configured` seulement) ; OCR par `POST /api/ocr/` (20 Mo au plus, 413 avant lecture ; PDF, PNG, JPEG, WebP, GIF), le serveur appelle Mistral ; ancienne entrée `mistral_api_key` effacée de `localStorage`. L'OCR demande désormais d'être connecté ; les autres opérations restent anonymes
+- [x] Clé Mistral hors du navigateur (chantier « failles », I3) : coffre par compte (`ocr_key_vault`, migration `0006`, `VAULT_ENCRYPTION_KEY`) ; `GET`/`PUT /api/ocr-key/` (`mistral_key_configured` seulement) ; OCR par `POST /api/ocr/` (20 Mo au plus, 413 avant lecture ; PDF, PNG, JPEG, WebP, GIF), le serveur appelle Mistral ; ancienne entrée `mistral_api_key` effacée de `localStorage`. L'OCR demande désormais d'être connecté ; les autres opérations restent anonymes.
+  **Remplacé le 2026-12-12 (chantier modal-ia)** : `POST /api/ocr/` appelle l'IA Modal de l'utilisateur (`api/lab_ai.py`, `deepseek-ocr`) ; coffre et route `ocr-key/` retirés (migrations `0008_purger_cles_ocr`, `0009_retirer_coffre_ocr`)
 - [x] Ports liés à `${LAB_BIND_ADDR:-127.0.0.1}`
 - [x] `README.md` : but, traitements, OCR (par le serveur, coffre chiffré), partage, tests
 **Tests à passer avant de clore le lot :**
-- [x] `python manage.py test api.tests.test_coffre` passe (configured seul, chiffré en base, clé d'autrui ni lue ni utilisée, autre `azp` refusé, Mistral simulé recevant la clé du coffre, 413, 502/504)
+- [x] `python manage.py test api.tests.test_coffre` passait (test retiré avec le coffre le 2026-12-12 ; configured seul, chiffré en base, clé d'autrui ni lue ni utilisée, autre `azp` refusé, Mistral simulé recevant la clé du coffre, 413, 502/504)
 - [x] Interception Playwright : aucun en-tête `Authorization` vers une autre origine que l'API — vérifié le 2026-11-01 (lab-runner, `e2e_member`)
 - [x] WOFF2 en 200 — vérifié le 2026-11-01 (lab-runner, `e2e_member`)
 **Vérifié le :** 2026-11-01 — `bash chantiers/tests/essai.sh traitement-de-fichiers-compils` : 73 tests, OK ; `npx ng build` sans erreur — non déployé ; vérifications navigateur à faire après déploiement.
