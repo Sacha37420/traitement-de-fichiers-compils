@@ -1,5 +1,9 @@
 <div class="wb">
 
+  <!-- État de l'IA du lab (OCR) : seulement connecté — page publique en check-sso,
+       jamais d'appel à /api/ai-status/ sans session. -->
+  @if (isAuthenticated) { <app-ai-status-banner /> }
+
   <!-- Barre d'outils -->
   <div class="wb-toolbar card">
     <label class="btn btn-primary">
@@ -32,12 +36,8 @@
     </p>
   }
   @if (message()) { <p class="wb-msg ok">{{ message() }}</p> }
-  @if (error()) {
-    <p class="wb-msg err">
-      {{ error() }}
-      @if (errorLink()) { <a class="wb-link" [href]="errorLink()">Activer l'IA de cette application</a> }
-    </p>
-  }
+  @if (error()) { <p class="wb-msg err">{{ error() }}</p> }
+  @if (aiError(); as ai) { <app-ai-error [error]="ai" /> }
 
   <!-- Zone d'import -->
   <label
@@ -216,8 +216,10 @@
           <button type="button" class="btn btn-ghost btn-sm" (click)="loginModal.set(false)">✕</button>
         </header>
         <div class="modal-body">
-          <p>L'OCR est fait par le serveur, avec l'IA du lab activée pour votre compte :
+          <p>L'OCR est fait par le serveur, par l'IA du lab de votre compte :
              il demande d'être connecté.</p>
+          <p class="hint">Une fois connecté, un bandeau en tête de l'atelier indique si l'IA est
+             prête pour vous et, sinon, comment l'activer.</p>
           <p class="hint">Les autres opérations de l'atelier fonctionnent sans connexion.</p>
         </div>
         <footer class="modal-foot">

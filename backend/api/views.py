@@ -18,7 +18,6 @@ from rest_framework.views import APIView
 from .models import Dossier, Fichier, Partage
 from .serializers import DossierSerializer, FichierSerializer
 from . import lab_ai, storage_client
-from .ai_errors import ai_error_response
 
 log = logging.getLogger(__name__)
 
@@ -538,8 +537,9 @@ class OcrView(APIView):
         try:
             resultat = lab_ai.ocr(document.read(), mime, user_token=request.auth)
         except lab_ai.LabAIError as exc:
-            return ai_error_response(exc)
+            return Response(exc.as_dict(), status=exc.status)
         except Exception as exc:  # jamais une 500 : erreur imprévue rendue comme une réponse illisible
             log.warning('OCR : erreur imprévue (%s).', type(exc).__name__)
-            return ai_error_response(lab_ai.LabAIError('bad_response'))
+            exc = lab_ai.LabAIError('bad_response')
+            return Response(exc.as_dict(), status=exc.status)
         return Response({'pages': [{'markdown': resultat['markdown'], 'images': []}]})

@@ -3,17 +3,19 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { apiUrl } from './env';
 import { OcrResponse } from './mistral-ocr.util';
+import { readAiError } from '../shared/lab-ai/lab-ai';
 
 /** Poids maximal d'un document envoyé à l'OCR (même limite que le serveur, OCR_MAX_OCTETS). */
 export const OCR_MAX_OCTETS = 20 * 1024 * 1024;
 
 /**
- * Échec de l'OCR. `manageUrl` (chemin absolu de l'origine, ex. `/oauth-hub/ai?app=…`)
- * est présent quand l'IA de l'app n'est pas activée pour ce compte ou que son crédit
- * est épuisé : l'interface en fait un lien « Activer l'IA de cette application ».
+ * Échec de l'OCR. `aiError` est le corps brut d'une erreur de l'IA du lab
+ * (`{"code": "ai_…", "detail", "manage_url"?, "manage_label"?, "state"?}`, contrat
+ * modal-ia I3 v7) quand le serveur en a rendu un : l'interface le passe tel quel à
+ * `<app-ai-error>` (phrase et lien venus du serveur, aucun libellé écrit ici).
  */
 export class OcrError extends Error {
-  constructor(message: string, readonly manageUrl: string | null = null) {
+  constructor(message: string, readonly aiError: unknown = null) {
     super(message);
   }
 }
@@ -46,12 +48,9 @@ export class OcrService {
 function ocrError(e: unknown): OcrError {
   if (!(e instanceof HttpErrorResponse)) return new OcrError('OCR impossible.');
   const body = (e.error && typeof e.error === 'object') ? e.error : {};
-  // Erreur de l'IA du lab : { code: "ai_…", detail, manage_url? }.
-  if (typeof body.code === 'string' && body.code.startsWith('ai_') && typeof body.detail === 'string') {
-    const manage = typeof body.manage_url === 'string' && body.manage_url.startsWith('/')
-      && !body.manage_url.startsWith('//') ? body.manage_url : null;
-    return new OcrError(body.detail, manage);
-  }
+  // Erreur de l'IA du lab : corps `ai_*` (lu par le lecteur commun, shared/lab-ai).
+  const ai = readAiError(e);
+  if (ai) return new OcrError(ai.detail, e.error);
   switch (e.status) {
     case 0: return new OcrError('Serveur injoignable.');
     case 401: case 403: return new OcrError('Connexion requise (ou accès refusé).');
