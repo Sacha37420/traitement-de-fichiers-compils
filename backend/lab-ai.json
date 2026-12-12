@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "provider": "modal",
+  "services": [
+    {"name": "ocr", "kind": "ocr", "model": "__MODELE_DU_CATALOGUE__"}
+  ]
+}

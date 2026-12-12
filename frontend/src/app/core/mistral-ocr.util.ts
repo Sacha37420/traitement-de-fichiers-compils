@@ -1,8 +1,8 @@
 /**
- * Mise en forme du résultat de l'OCR Mistral en document HTML autonome.
+ * Mise en forme du résultat de l'OCR en document HTML autonome.
  *
- * L'OCR lui-même est fait par le serveur de l'app (`POST /api/ocr/`, avec la clé
- * du coffre de l'utilisateur — `OcrService`) : ce fichier ne contacte personne.
+ * L'OCR lui-même est fait par le serveur de l'app (`POST /api/ocr/`, par l'IA du
+ * lab — `OcrService`) : ce fichier ne contacte personne.
  * marked (markdown → HTML) est importé dynamiquement.
  *
  * Le markdown vient d'un document quelconque : il peut porter du HTML brut

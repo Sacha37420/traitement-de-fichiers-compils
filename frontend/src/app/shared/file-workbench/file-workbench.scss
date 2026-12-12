@@ -173,7 +173,10 @@
   font-size: 14px;
 }
 
-.key-dot { color: var(--success); font-size: 10px; vertical-align: middle; margin-left: 2px; }
+.wb-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; margin-left: 6px;
+  color: var(--accent); font-weight: 600; text-decoration: underline;
+}
 .field input[type=color] { width: 48px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); }
 .range-row { display: flex; align-items: center; gap: 10px; }
 .range-row input[type=range] { flex: 1; }

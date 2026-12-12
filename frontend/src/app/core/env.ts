@@ -30,7 +30,7 @@ export function storageUrl(): string {
  * (`auth.interceptor.ts`, `token-scope.ts`) : l'API de cette app, et les
  * fichiers de `storage`, que le navigateur lit directement (`fichier_url`,
  * `FichierService.downloadBlob`). L'OCR passe par l'API de l'app : le
- * navigateur ne joint plus Mistral.
+ * navigateur ne joint ni le fournisseur d'IA ni oauth-hub.
  */
 export function tokenBases(): string[] {
   return [apiUrl(), `${storageUrl()}/api/files`];

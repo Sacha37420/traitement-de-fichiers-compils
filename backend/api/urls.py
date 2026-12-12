@@ -16,8 +16,7 @@ urlpatterns = [
     # Dossiers : liste / création (GET, POST) ; suppression avec ses fichiers (DELETE)
     path('dossiers/', views.DossiersView.as_view()),
     path('dossiers/<int:pk>/', views.DossierDetailView.as_view()),
-    # Coffre de la clé Mistral : GET « configurée ? », PUT dépôt / retrait (chaîne vide)
-    path('ocr-key/', views.OcrKeyView.as_view()),
-    # OCR par le serveur, avec la clé du coffre (multipart, champ « file »)
+    # OCR par l'IA du lab (Modal, compte de l'utilisateur connecté) — multipart, champ « file ».
+    # L'ancienne route de saisie de clé `ocr-key/` est retirée (chantier modal-ia, I4).
     path('ocr/', views.OcrView.as_view()),
 ]

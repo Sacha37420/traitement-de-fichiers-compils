@@ -158,8 +158,11 @@ MAX_FICHIER_OCTETS = config('MAX_FICHIER_OCTETS', default=26214400, cast=int)
 # ── Coffre des clés d'API (contrat « failles », I3) ───────────────────────────
 # Clé Fernet du coffre (api/fields.py), SANS valeur par défaut : jamais dérivée
 # de SECRET_KEY — faire tourner SECRET_KEY ne doit ni détruire ni livrer les clés.
+# Plus aucun champ chiffré depuis le retrait du coffre OCR (modal-ia, migrations
+# 0008-0009) ; gardée telle quelle (api/fields.py reste importé par la migration 0006).
 VAULT_ENCRYPTION_KEY = config('VAULT_ENCRYPTION_KEY')
-# Poids maximal d'un document envoyé à l'OCR (POST /api/ocr/), 20 Mo par défaut.
+# Poids maximal d'un document envoyé à l'OCR (POST /api/ocr/), 20 Mo par défaut :
+# c'est aussi la limite de l'OCR du lab (Modal répond 413 au-delà).
 OCR_MAX_OCTETS = config('OCR_MAX_OCTETS', default=20971520, cast=int)
 
 # ── Stockage des fichiers (délégué à l'app storage) ───────────────────────────
@@ -202,3 +205,14 @@ KEYCLOAK_ADMIN_CLIENT_ID = config(
     'KEYCLOAK_ADMIN_CLIENT_ID', default='traitement-de-fichiers-compils-admin',
 )
 KEYCLOAK_ADMIN_CLIENT_SECRET = config('KEYCLOAK_ADMIN_CLIENT_SECRET', default='')
+
+# ── IA du lab (Modal, par oauth-hub) — api/lab_ai.py, contrat modal-ia I3 ──────
+LAB_AI_APP = config('LAB_AI_APP', default=KEYCLOAK_CLIENT_ID)
+LAB_AI_OAUTH_HUB_URL = config('LAB_AI_OAUTH_HUB_URL', default='http://oauth-hub-backend:8000')
+# Compte de service <app>-admin : par défaut celui que create-app-client.sh écrit déjà
+# (KEYCLOAK_ADMIN_CLIENT_ID/SECRET) — jamais un second exemplaire du secret.
+LAB_AI_SERVICE_CLIENT_ID = config('LAB_AI_SERVICE_CLIENT_ID', default=config('KEYCLOAK_ADMIN_CLIENT_ID', default=''))
+LAB_AI_SERVICE_CLIENT_SECRET = config('LAB_AI_SERVICE_CLIENT_SECRET', default=config('KEYCLOAK_ADMIN_CLIENT_SECRET', default=''))
+LAB_AI_KEYCLOAK_TOKEN_URL = config('LAB_AI_KEYCLOAK_TOKEN_URL', default='http://keycloak:8080/realms/ssolab/protocol/openid-connect/token')
+LAB_AI_WAIT_S = config('LAB_AI_WAIT_S', default=90, cast=int)
+LAB_AI_TIMEOUT_S = config('LAB_AI_TIMEOUT_S', default=120, cast=int)
