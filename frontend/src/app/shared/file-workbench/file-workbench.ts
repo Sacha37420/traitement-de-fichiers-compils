@@ -5,7 +5,7 @@ import { OperationRegistryService } from '../../core/operation-registry.service'
 import { KeycloakService } from '../../core/keycloak.service';
 import { FichierService } from '../../core/fichier.service';
 import { switchMap } from 'rxjs';
-import { OcrService } from '../../core/ocr.service';
+import { OcrError, OcrService } from '../../core/ocr.service';
 import {
   WorkFile,
   kindToBackendType,
@@ -48,6 +48,8 @@ export class FileWorkbenchComponent {
   dragOver = signal(false);
   message = signal('');
   error = signal('');
+  /** Lien « Activer l'IA de cette application » (`manage_url` d'une erreur d'OCR). */
+  errorLink = signal('');
   private selected = signal<Set<string>>(new Set());
 
   private thumbs = signal<Record<string, string>>({});
@@ -58,22 +60,15 @@ export class FileWorkbenchComponent {
   pagesCtx = signal<OpCtx | null>(null);
   mergeCtx = signal<MergeCtx | null>(null);
 
-  // Clé API Mistral (OCR) — envoyée une fois au serveur, qui la garde chiffrée
-  // et ne la renvoie jamais : on ne sait d'elle que « enregistrée ou non ».
-  keyConfigured = signal(false);
-  keyModal = signal<{ pending: OpCtx | null } | null>(null);
-  keyInput = signal('');
-  keyError = signal('');
-  keySaving = signal(false);
+  // OCR par l'IA du lab : demande seulement d'être connecté (aucune clé à saisir).
+  loginModal = signal(false);
 
   selectedFiles = computed(() => this.files().filter((f) => this.selected().has(f.id)));
   collectionOps = computed(() => this.registry.collectionOpsFor(this.selectedFiles()));
 
   constructor() {
-    // Ancienne clé gardée par le navigateur : effacée, jamais envoyée (la
-    // ressaisir une fois l'enregistre dans le coffre du serveur).
+    // Ancienne clé Mistral gardée par le navigateur : effacée, jamais envoyée.
     try { localStorage.removeItem('mistral_api_key'); } catch { /* stockage indisponible */ }
-    this.refreshKeyStatus();
     effect(() => {
       for (const f of this.files()) {
         if ((f.kind === 'pdf' || f.kind === 'video') && !this.requested.has(f.previewUrl)) {
@@ -107,10 +102,10 @@ export class FileWorkbenchComponent {
 
   launch(file: WorkFile, op: FileOperation): void {
     if (this.isOpDisabled(op) || this.busy()) return;
-    // OCR par le serveur : connexion et clé enregistrée requises.
+    // OCR par le serveur : connexion requise (c'est le compte de l'utilisateur qui paie).
     if (op.serverOcr) {
-      if (this.isAuthenticated && this.keyConfigured()) void this.runOp(file.id, op, {}, this.ocrCtx());
-      else this.openKeyModal({ file, op });
+      if (this.isAuthenticated) void this.runOp(file.id, op, {}, this.ocrCtx());
+      else this.loginModal.set(true);
       return;
     }
     switch (op.ui) {
@@ -125,11 +120,12 @@ export class FileWorkbenchComponent {
   private async runOp(
     fileId: string, op: FileOperation, params: Record<string, unknown>, ctx?: OperationContext,
   ): Promise<void> {
-    this.error.set('');
+    this.setError('');
     try {
       await this.store.applyOperation(fileId, op, params, ctx);
     } catch (e) {
-      this.error.set(`« ${op.label} » a échoué : ${errMessage(e)}`);
+      this.setError(`« ${op.label} » a échoué : ${errMessage(e)}`,
+                    e instanceof OcrError && e.manageUrl ? e.manageUrl : '');
     }
   }
 
@@ -154,65 +150,17 @@ export class FileWorkbenchComponent {
     await this.runOp(c.file.id, c.op, { order });
   }
 
-  // ── Clé API Mistral (coffre du serveur) ──────────────────────────────────
+  // ── OCR par le serveur (IA du lab) ───────────────────────────────────────
   private ocrCtx(): OperationContext {
     return { ocr: (blob, mime, name) => this.ocrService.run(blob, mime, name) };
   }
 
-  private refreshKeyStatus(): void {
-    if (!this.isAuthenticated) { this.keyConfigured.set(false); return; }
-    this.ocrService.keyStatus().subscribe({
-      next: (r) => this.keyConfigured.set(!!r.mistral_key_configured),
-      error: () => this.keyConfigured.set(false),
-    });
-  }
-
-  openKeyModal(pending: OpCtx | null = null): void {
-    this.keyInput.set('');
-    this.keyError.set('');
-    this.keyModal.set({ pending });
-  }
-
   login(): void { this.kc.login(); }
 
-  saveKey(): void {
-    const key = this.keyInput().trim();
-    if (!key || !this.isAuthenticated || this.keySaving()) return;
-    this.keySaving.set(true);
-    this.keyError.set('');
-    this.ocrService.setKey(key).subscribe({
-      next: () => {
-        this.keySaving.set(false);
-        this.keyInput.set('');
-        this.keyConfigured.set(true);
-        const pending = this.keyModal()?.pending ?? null;
-        this.keyModal.set(null);
-        if (pending) void this.runOp(pending.file.id, pending.op, {}, this.ocrCtx());
-      },
-      error: () => {
-        this.keySaving.set(false);
-        this.keyInput.set('');
-        this.keyError.set('La clé n\'a pas pu être enregistrée (format refusé ou serveur injoignable).');
-      },
-    });
-  }
-
-  clearKey(): void {
-    if (!this.isAuthenticated || this.keySaving()) return;
-    this.keySaving.set(true);
-    this.keyError.set('');
-    this.ocrService.setKey('').subscribe({
-      next: () => {
-        this.keySaving.set(false);
-        this.keyConfigured.set(false);
-        this.keyInput.set('');
-        this.keyModal.set(null);
-      },
-      error: () => {
-        this.keySaving.set(false);
-        this.keyError.set('La clé n\'a pas pu être retirée. Réessayez.');
-      },
-    });
+  /** Message d'erreur, avec le lien « Activer l'IA » seulement s'il est donné. */
+  private setError(msg: string, link = ''): void {
+    this.error.set(msg);
+    this.errorLink.set(link);
   }
 
   // ── Opérations de collection (fusion) ────────────────────────────────────
@@ -237,11 +185,11 @@ export class FileWorkbenchComponent {
     const ids = c.order.map((f) => f.id);
     this.mergeCtx.set(null);
     this.selected.set(new Set());
-    this.error.set('');
+    this.setError('');
     try {
       await this.store.applyMultiOperation(ids, op, {});
     } catch (e) {
-      this.error.set(`« ${op.label} » a échoué : ${errMessage(e)}`);
+      this.setError(`« ${op.label} » a échoué : ${errMessage(e)}`);
     }
   }
 
@@ -281,7 +229,7 @@ export class FileWorkbenchComponent {
   // ── Backend (nécessite l'authentification) ───────────────────────────────
   loadFromBackend(): void {
     if (!this.isAuthenticated) return;
-    this.error.set('');
+    this.setError('');
     this.fichierService.getMesFichiers({}).subscribe({
       next: (res) => {
         if (!res.results.length) { this.flash('Aucun fichier côté serveur.'); return; }
@@ -293,12 +241,12 @@ export class FileWorkbenchComponent {
                 workFileFromBlob(blob, meta.nom, mime, { origin: 'backend', backendId: meta.id }),
               ]);
             },
-            error: () => this.error.set('Échec du téléchargement d\'un fichier.'),
+            error: () => this.setError('Échec du téléchargement d\'un fichier.'),
           });
         });
         this.flash(`${res.results.length} fichier(s) chargé(s) depuis le serveur.`);
       },
-      error: () => this.error.set('Impossible de charger vos fichiers.'),
+      error: () => this.setError('Impossible de charger vos fichiers.'),
     });
   }
 
@@ -316,7 +264,7 @@ export class FileWorkbenchComponent {
       : this.fichierService.uploadFichier(fd);
     envoi.subscribe({
       next: () => this.flash(`« ${file.name} » envoyé au serveur.`),
-      error: () => this.error.set(`Échec de l'envoi de « ${file.name} ».`),
+      error: () => this.setError(`Échec de l'envoi de « ${file.name} ».`),
     });
   }
 

@@ -3,19 +3,19 @@ import { WorkFile, workFileFromBlob, renameForMime } from '../work-file.model';
 import { ocrResultToHtml } from '../mistral-ocr.util';
 
 /** Types que l'OCR du serveur accepte (`OCR_TYPES`, backend/api/views.py). */
-export const OCR_MIMES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+export const OCR_MIMES = ['application/pdf', 'image/png', 'image/jpeg'];
 
 const isOcrable = (f: WorkFile): boolean =>
   (f.kind === 'image' || f.kind === 'pdf') && OCR_MIMES.includes(f.mime.toLowerCase());
 
 /**
- * OCR Mistral → document HTML autonome. L'OCR est fait par le serveur de l'app
- * (clé Mistral du coffre de l'utilisateur) ; la mise en forme reste ici. Ajoute
- * le HTML, conserve le fichier source.
+ * OCR → document HTML autonome. L'OCR est fait par le serveur de l'app, par l'IA
+ * du lab (Modal, compte de l'utilisateur connecté) ; la mise en forme reste ici.
+ * Ajoute le HTML, conserve le fichier source.
  */
 const ocrHtml: FileOperation = {
   id: 'mistral-ocr-html',
-  label: 'OCR → HTML (Mistral)',
+  label: 'OCR → HTML',
   group: 'Conversion',
   ui: 'none',
   serverOcr: true,

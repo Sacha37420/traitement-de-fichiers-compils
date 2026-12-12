@@ -47,8 +47,8 @@ export interface FileOperation {
   /** Opération nécessitant une authentification (ops backend). */
   requiresAuth?: boolean;
   /**
-   * Opération faite par le serveur de l'app (OCR Mistral, avec la clé du coffre
-   * de l'utilisateur) : demande une connexion et passe par `OperationContext.ocr`.
+   * Opération faite par le serveur de l'app (OCR par l'IA du lab, au compte
+   * de l'utilisateur connecté) : demande une connexion et passe par `OperationContext.ocr`.
    */
   serverOcr?: boolean;
   /** Opère sur une sélection de fichiers (ex. fusion de PDF). */
