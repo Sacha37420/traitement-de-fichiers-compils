@@ -123,6 +123,13 @@ def _sortir_du_dossier(fichier: Fichier) -> None:
         log.warning('storage : ancienne copie laissée dans le partage du dossier.')
 
 
+# Message FIXE en cas d'échec de storage ou du compte de service : le message
+# d'une StorageClientError peut citer l'URL interne de storage (exception
+# `requests`) ou le corps d'une réponse de storage ou de Keycloak — rien de cela
+# ne part vers le navigateur.
+_STOCKAGE_INDISPONIBLE = {'error': 'Stockage indisponible.'}
+
+
 _EMAIL_RE = re.compile(r'[^@\s/\\%]+@[^@\s/\\%]+')
 
 
@@ -225,8 +232,8 @@ class FichiersView(APIView):
         namespace = f'{settings.STORAGE_NAMESPACE_PREFIX}{uuid4().hex}'
         try:
             storage_client.create_share(namespace)
-        except storage_client.StorageClientError as exc:
-            return Response({'error': f'Stockage indisponible : {exc}'},
+        except storage_client.StorageClientError:
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
         # Les octets partent vers storage AVANT la création de la ligne : une
         # ligne sans fichier serait un fichier fantôme dans la liste de
@@ -234,12 +241,12 @@ class FichiersView(APIView):
         # invisible (repérable par son namespace, et rien ne le sert).
         try:
             result = storage_client.upload_to(namespace, safe_name, fichier_file, safe_name, mime)
-        except storage_client.StorageClientError as exc:
+        except storage_client.StorageClientError:
             try:
                 storage_client.delete_share(namespace)
             except storage_client.StorageClientError:
                 pass
-            return Response({'error': f'Stockage indisponible : {exc}'},
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
 
         # Le propriétaire doit lui-même être ShareMember : le Share vient d'être
@@ -248,14 +255,14 @@ class FichiersView(APIView):
         # ligne, même le propriétaire ne pourrait pas lire son fichier en direct.
         try:
             storage_client.add_member(namespace, request.user.email, role='read')
-        except storage_client.StorageClientError as exc:
+        except storage_client.StorageClientError:
             # Le blob existe mais personne ne pourrait le lire en direct : on
             # annule plutôt que de laisser un fichier fantôme inaccessible.
             try:
                 storage_client.delete_share(namespace)
             except storage_client.StorageClientError:
                 pass
-            return Response({'error': f'Stockage indisponible : {exc}'},
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
 
         fichier = Fichier.objects.create(
@@ -293,9 +300,9 @@ class FichiersView(APIView):
             )
         try:
             storage_client.upload_to(dossier.storage_namespace, chemin, fichier_file, safe_name, mime)
-        except storage_client.StorageClientError as exc:
+        except storage_client.StorageClientError:
             fichier.delete()
-            return Response({'error': f'Stockage indisponible : {exc}'},
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
         return Response(FichierSerializer(fichier, context={'request': request}).data, status=201)
 
@@ -322,17 +329,17 @@ class DossiersView(APIView):
         namespace = f'{settings.STORAGE_NAMESPACE_PREFIX}d-{uuid4().hex}'
         try:
             storage_client.create_share(namespace)
-        except storage_client.StorageClientError as exc:
-            return Response({'error': f'Stockage indisponible : {exc}'},
+        except storage_client.StorageClientError:
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
         try:
             storage_client.add_member(namespace, request.user.email, role='read')
-        except storage_client.StorageClientError as exc:
+        except storage_client.StorageClientError:
             try:
                 storage_client.delete_share(namespace)
             except storage_client.StorageClientError:
                 pass
-            return Response({'error': f'Stockage indisponible : {exc}'},
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
         dossier = Dossier.objects.create(nom=nom, proprietaire=request.user.email,
                                          storage_namespace=namespace)
@@ -449,8 +456,8 @@ class FichierPartagesView(APIView):
                 if fichier.dans_partage_du_dossier:
                     try:
                         _sortir_du_dossier(fichier)
-                    except storage_client.StorageClientError as exc:
-                        return Response({'error': f'Stockage indisponible : {exc}'},
+                    except storage_client.StorageClientError:
+                        return Response(_STOCKAGE_INDISPONIBLE,
                                         status=status.HTTP_502_BAD_GATEWAY)
         # Storage AVANT la ligne Partage : un ShareMember sans Partage ne donne
         # rien de plus que ce que l'app a déjà décidé d'accorder (juste un léger
@@ -459,8 +466,8 @@ class FichierPartagesView(APIView):
         # partage fonctionne alors que le destinataire n'aurait aucun accès direct.
         try:
             storage_client.add_member(fichier.storage_namespace, email, role='read')
-        except storage_client.StorageClientError as exc:
-            return Response({'error': f'Stockage indisponible : {exc}'},
+        except storage_client.StorageClientError:
+            return Response(_STOCKAGE_INDISPONIBLE,
                             status=status.HTTP_502_BAD_GATEWAY)
         Partage.objects.get_or_create(fichier=fichier, destinataire=email)
         return Response(FichierSerializer(fichier, context={'request': request}).data, status=201)
@@ -478,8 +485,8 @@ class FichierPartagesView(APIView):
         if fichier.storage_namespace and email:
             try:
                 storage_client.remove_member(fichier.storage_namespace, email)
-            except storage_client.StorageClientError as exc:
-                return Response({'error': f'Stockage indisponible : {exc}'},
+            except storage_client.StorageClientError:
+                return Response(_STOCKAGE_INDISPONIBLE,
                                 status=status.HTTP_502_BAD_GATEWAY)
         Partage.objects.filter(fichier=fichier, destinataire=email).delete()
         return Response(FichierSerializer(fichier, context={'request': request}).data)

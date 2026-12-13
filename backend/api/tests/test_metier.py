@@ -161,6 +161,19 @@ class PannesTests(SocleTestCase):
         self.assertEqual(list(self.reseau.partages), ['traitement-de-fichiers-compils'])
         self.assertEqual([m for m, _ in self.reseau.appels()], ['GET', 'POST', 'POST', 'POST', 'POST', 'DELETE'])
 
+    def test_une_panne_rend_un_message_fixe(self):
+        # Le message d'une StorageClientError peut citer l'URL interne de storage
+        # ou le corps d'une réponse de Keycloak : il ne part jamais au navigateur.
+        self.reseau.pannes.add('token')
+        resp = self.deposer(self.alice)
+        self.assertEqual(resp.status_code, 502)
+        self.assertEqual(resp.json(), {'error': 'Stockage indisponible.'})
+        self.reseau.pannes.clear()
+        self.reseau.coupe = True
+        resp = self.alice.post('/api/dossiers/', {'nom': 'vacances'}, format='json')
+        self.assertEqual(resp.status_code, 502)
+        self.assertEqual(resp.json(), {'error': 'Stockage indisponible.'})
+
     def test_partage_storage_d_abord_la_ligne_ensuite(self):
         f = self.fichier_de(self.alice)
         self.reseau.pannes.add('add_member')
