@@ -38,15 +38,23 @@ compte de service).
 - [x] La requête rend 0 ligne
 **Vérifié le :** 2026-11-01 — jouée dans une transaction `READ ONLY` sur `dev_sacha`, schéma `traitement_de_fichiers_compils` : 0 ligne, la table `partages` étant vide (0 partage en base). Expression contrôlée sur un écart provoqué : `a/b@c` et `a\b@c` refusées, `x@y.fr` acceptée. Rien à normaliser.
 
-## Lot 3 — Recette en navigateur réel   ·   statut : à faire
+## Lot 3 — Recette en navigateur réel   ·   statut : livré
 **Objectif :** prouver ce qui n'a jamais été vu en vrai navigateur : recadrage, filtres, rendu pdfjs,
 aperçus vidéo, OCR, partage entre deux comptes.
 **Tâches :**
-- [ ] Parcours scripté dans `lab-runner`, avec `e2e_member` et `e2edev` : déposer, partager, ouvrir chez le destinataire, retirer le partage
+- [x] Parcours scripté dans `lab-runner`, avec `e2e_member` et `e2edev` : déposer, partager, ouvrir chez le destinataire, retirer le partage
 **Tests à passer avant de clore le lot :**
-- [ ] Le destinataire ouvre le fichier, puis reçoit 403 une fois le partage retiré
-- [ ] Recadrage, filtres et rendu PDF produisent un fichier téléchargeable
-**Vérifié le :**
+- [x] Le destinataire ouvre le fichier, puis reçoit 403 une fois le partage retiré
+- [x] Recadrage, filtres et rendu PDF produisent un fichier téléchargeable
+**Vérifié le :** 2026-12-20 — Chromium de `lab-runner`, `e2edev` (propriétaire) et `e2e_member` (destinataire),
+API et `storage` réels, 15 contrôles verts : import d'une image et d'un PDF ; recadrage (600×400 → 327×217,
+téléchargeable) ; « couleur → transparent » (73 % de pixels transparents) ; compression JPEG ; vignettes pdfjs
+des 2 pages, suppression d'une page, PDF téléchargeable, conversion en une seule image ; enregistrement, partage à
+`e2e_member`, qui télécharge le fichier (mêmes octets) et l'ouvre dans son atelier ; partage retiré ⇒ `403` de
+`storage` et fichier absent de « Partagés avec moi » ; fichier supprimé. **Défaut trouvé et corrigé** : aucun PDF
+ne s'ouvrait (« Impossible de lire ce PDF ») dans un navigateur sans `Uint8Array.prototype.toHex` (avant Chrome 140,
+Safari 18.2, Firefox 133) — le build moderne de pdfjs 6 l'exige ; l'atelier charge désormais le build `legacy`
+(`core/pdf.util.ts`, `angular.json`). Recette jouée sur ce build avant déploiement, rejouée après.
 
 ## Lot 4 — Gabarit front et documentation   ·   statut : livré
 **Objectif :** même comportement que le gabarit corrigé (T3), et un README.

@@ -12,12 +12,15 @@ async function pdfBytes(blob: Blob): Promise<Uint8Array> {
 
 // ── pdfjs (rendu) ───────────────────────────────────────────────────────────
 
-let pdfjsReady: Promise<typeof import('pdfjs-dist')> | null = null;
+let pdfjsReady: Promise<typeof import('pdfjs-dist/legacy/build/pdf.mjs')> | null = null;
 
-async function getPdfjs(): Promise<typeof import('pdfjs-dist')> {
+async function getPdfjs(): Promise<typeof import('pdfjs-dist/legacy/build/pdf.mjs')> {
   if (!pdfjsReady) {
-    pdfjsReady = import('pdfjs-dist').then((pdfjs) => {
-      // Worker copié dans assets/ (cf. angular.json). Résolu contre le <base href>
+    // Build « legacy » de pdfjs : le build moderne exige `Uint8Array.prototype.toHex` (Chrome 140,
+    // Safari 18.2, Firefox 133) et ne lit aucun PDF dans un navigateur plus ancien (« Impossible
+    // de lire ce PDF », vu dans le Chromium 130 de lab-runner le 2026-12-20). Même API, polyfills en plus.
+    pdfjsReady = import('pdfjs-dist/legacy/build/pdf.mjs').then((pdfjs) => {
+      // Worker (legacy aussi) copié dans assets/ (cf. angular.json). Résolu contre le <base href>
       // pour fonctionner en dev ('/') comme derrière Caddy ('/…/').
       pdfjs.GlobalWorkerOptions.workerSrc = new URL(
         'assets/pdf.worker.min.mjs',
@@ -45,7 +48,7 @@ export async function getPdfPageCount(blob: Blob): Promise<number> {
 }
 
 async function renderPageToCanvas(
-  page: import('pdfjs-dist').PDFPageProxy,
+  page: import('pdfjs-dist/legacy/build/pdf.mjs').PDFPageProxy,
   scale: number,
 ): Promise<HTMLCanvasElement> {
   const viewport = page.getViewport({ scale });
