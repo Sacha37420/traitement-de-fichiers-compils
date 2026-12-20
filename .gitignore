@@ -21,3 +21,6 @@ frontend/.vscode/
 
 # Docker volumes / runtime
 *.log
+
+# Réservé au cadriciel (app-sync.sh refuse un commit qui le suit)
+.keycloak-client-opts
