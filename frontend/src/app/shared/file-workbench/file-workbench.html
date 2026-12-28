@@ -8,7 +8,7 @@
   <div class="wb-toolbar card">
     <label class="btn btn-primary">
       Importer des fichiers
-      <input type="file" multiple [accept]="accept" (change)="onInputChange($event)" hidden />
+      <input type="file" multiple [accept]="accept" (change)="onInputChange($event)" />
     </label>
     <button
       type="button" class="btn btn-ghost"
@@ -26,7 +26,13 @@
       [title]="isAuthenticated ? '' : 'Connectez-vous pour enregistrer sur le serveur'"
       (click)="pushAll()"
     >Tout enregistrer</button>
-    <button type="button" class="btn btn-danger" [disabled]="!files().length" (click)="clearAll()">Vider</button>
+    @if (confirmClear() && files().length) {
+      <span class="confirm">Retirer les {{ files().length }} fichier(s) de l'atelier ? Ce qui n'est ni téléchargé ni enregistré sera perdu.</span>
+      <button type="button" class="btn btn-danger" (click)="clearAll()">Oui, vider</button>
+      <button type="button" class="btn btn-ghost" (click)="confirmClear.set(false)">Annuler</button>
+    } @else {
+      <button type="button" class="btn btn-danger" [disabled]="!files().length" (click)="confirmClear.set(true)">Vider</button>
+    }
   </div>
 
   @if (!isAuthenticated) {
@@ -123,7 +129,7 @@
       <div class="modal-sm" (click)="$event.stopPropagation()">
         <header class="modal-head">
           <h3>{{ a.op.label }}</h3>
-          <button type="button" class="btn btn-ghost btn-sm" (click)="activeForm.set(null)">✕</button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="activeForm.set(null)" aria-label="Fermer" title="Fermer">✕</button>
         </header>
         <div class="modal-body">
           @for (field of a.op.params ?? []; track field.key) {
@@ -184,7 +190,7 @@
       <div class="modal-sm" (click)="$event.stopPropagation()">
         <header class="modal-head">
           <h3>{{ m.op.label }}</h3>
-          <button type="button" class="btn btn-ghost btn-sm" (click)="mergeCtx.set(null)">✕</button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="mergeCtx.set(null)" aria-label="Fermer" title="Fermer">✕</button>
         </header>
         <div class="modal-body">
           <p class="hint">Ordre de fusion (de haut en bas) :</p>
@@ -193,8 +199,8 @@
               <li>
                 <span class="mname" [title]="f.name">{{ f.name }}</span>
                 <span class="spacer"></span>
-                <button type="button" class="btn btn-ghost btn-sm" [disabled]="i === 0" (click)="moveMerge(i, -1)">▲</button>
-                <button type="button" class="btn btn-ghost btn-sm" [disabled]="i === m.order.length - 1" (click)="moveMerge(i, 1)">▼</button>
+                <button type="button" class="btn btn-ghost btn-sm" [disabled]="i === 0" (click)="moveMerge(i, -1)" aria-label="Monter" title="Monter">▲</button>
+                <button type="button" class="btn btn-ghost btn-sm" [disabled]="i === m.order.length - 1" (click)="moveMerge(i, 1)" aria-label="Descendre" title="Descendre">▼</button>
               </li>
             }
           </ol>
@@ -213,7 +219,7 @@
       <div class="modal-sm" (click)="$event.stopPropagation()">
         <header class="modal-head">
           <h3>Connexion requise</h3>
-          <button type="button" class="btn btn-ghost btn-sm" (click)="loginModal.set(false)">✕</button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="loginModal.set(false)" aria-label="Fermer" title="Fermer">✕</button>
         </header>
         <div class="modal-body">
           <p>L'OCR est fait par le serveur, par l'IA du lab de votre compte :

@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { WorkFileStore } from '../../core/workfile-store.service';
 import { OperationRegistryService } from '../../core/operation-registry.service';
 import { KeycloakService } from '../../core/keycloak.service';
@@ -64,6 +65,8 @@ export class FileWorkbenchComponent {
 
   // OCR par l'IA du lab : demande seulement d'être connecté (aucune clé à saisir).
   loginModal = signal(false);
+  /** « Vider » demande confirmation : le travail non enregistré serait perdu. */
+  confirmClear = signal(false);
 
   selectedFiles = computed(() => this.files().filter((f) => this.selected().has(f.id)));
   collectionOps = computed(() => this.registry.collectionOpsFor(this.selectedFiles()));
@@ -212,6 +215,7 @@ export class FileWorkbenchComponent {
   }
 
   clearAll(): void {
+    this.confirmClear.set(false);
     this.selected.set(new Set());
     this.store.clear();
   }
@@ -246,7 +250,10 @@ export class FileWorkbenchComponent {
             error: () => this.setError('Échec du téléchargement d\'un fichier.'),
           });
         });
-        this.flash(`${res.results.length} fichier(s) chargé(s) depuis le serveur.`);
+        // Seule la première page est chargée (les plus récents) : le dire quand il y en a d'autres.
+        this.flash(res.count > res.results.length
+          ? `Les ${res.results.length} fichiers les plus récents sur ${res.count} sont chargés. Ouvrez les autres depuis « Mes fichiers ».`
+          : `${res.results.length} fichier(s) chargé(s) depuis le serveur.`);
       },
       error: () => this.setError('Impossible de charger vos fichiers.'),
     });
@@ -256,7 +263,8 @@ export class FileWorkbenchComponent {
     if (!this.isAuthenticated) return;
     const fd = new FormData();
     fd.append('fichier', new File([file.blob], file.name, { type: file.mime }));
-    fd.append('nom', file.name.replace(/\.[^.]+$/, ''));
+    // Nom complet, extension comprise : c'est le nom du fichier téléchargé depuis « Mes fichiers ».
+    fd.append('nom', file.name);
     fd.append('type', kindToBackendType(file.kind));
     // Fichier groupé (images extraites d'une vidéo) : dans le dossier du groupe.
     const envoi = file.group
@@ -266,7 +274,7 @@ export class FileWorkbenchComponent {
       : this.fichierService.uploadFichier(fd);
     envoi.subscribe({
       next: () => this.flash(`« ${file.name} » envoyé au serveur.`),
-      error: () => this.setError(`Échec de l'envoi de « ${file.name} ».`),
+      error: (e) => this.setError(`Échec de l'envoi de « ${file.name} »${raisonServeur(e)}.`),
     });
   }
 
@@ -350,6 +358,13 @@ function videoThumbnail(src: string): Promise<string> {
     };
     video.onerror = () => reject(new Error('video'));
   });
+}
+
+/** Raison d'un refus du serveur (400, 404, 413 : message fixe `{"error": …}` de l'API), sinon rien. */
+function raisonServeur(e: unknown): string {
+  if (!(e instanceof HttpErrorResponse) || ![400, 404, 413].includes(e.status)) return '';
+  const msg = e.error && typeof e.error === 'object' ? e.error.error : null;
+  return typeof msg === 'string' && msg ? ` : ${msg.replace(/\.$/, '')}` : '';
 }
 
 function errMessage(e: unknown): string {

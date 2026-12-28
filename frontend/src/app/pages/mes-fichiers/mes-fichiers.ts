@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { Dossier, FichierService, Fichier, FiltreDossier } from '../../core/fichier.service';
 import { WorkFileStore } from '../../core/workfile-store.service';
@@ -177,7 +178,7 @@ export class MesFichiersComponent implements OnInit {
     this.error.set('');
     this.fichierService.partager(f.id, email).subscribe({
       next: (updated) => { this.replaceFile(updated); this.shareEmail.set(''); this.flash(`Partagé avec ${email}.`); },
-      error: () => this.error.set('Partage impossible.'),
+      error: (e) => this.error.set(`Partage impossible${raisonServeur(e)}.`),
     });
   }
 
@@ -185,7 +186,7 @@ export class MesFichiersComponent implements OnInit {
     this.error.set('');
     this.fichierService.retirerPartage(f.id, email).subscribe({
       next: (updated) => { this.replaceFile(updated); this.flash(`Partage retiré (${email}).`); },
-      error: () => this.error.set('Retrait du partage impossible.'),
+      error: (e) => this.error.set(`Retrait du partage impossible${raisonServeur(e)}.`),
     });
   }
 
@@ -210,6 +211,13 @@ export class MesFichiersComponent implements OnInit {
     this.message.set(msg);
     setTimeout(() => this.message.set(''), 4000);
   }
+}
+
+/** Raison d'un refus du serveur (400, 404, 409 : message fixe `{"error": …}` de l'API), sinon rien. */
+function raisonServeur(e: unknown): string {
+  if (!(e instanceof HttpErrorResponse) || ![400, 404, 409].includes(e.status)) return '';
+  const msg = e.error && typeof e.error === 'object' ? e.error.error : null;
+  return typeof msg === 'string' && msg ? ` : ${msg.replace(/\.$/, '')}` : '';
 }
 
 function saveBlob(blob: Blob, name: string): void {

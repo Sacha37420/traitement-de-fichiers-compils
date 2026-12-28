@@ -58,6 +58,14 @@
   /* Contour des poignées de recadrage d'image — doit rester lisible par-dessus
      n'importe quelle image de l'utilisateur, indépendamment du thème. */
   --overlay-handle: #ffffff;
+  /* Voiles et ombre posés par-dessus la page ou une image de l'utilisateur
+     (fenêtres modales, badge et case à cocher sur vignette, hors-cadre du
+     recadrage) — identiques dans les deux thèmes, comme --on-solid. */
+  --scrim: rgba(15, 23, 42, .6);
+  --scrim-strong: rgba(15, 23, 42, .75);
+  --scrim-light: rgba(15, 23, 42, .4);
+  --paper-veil: rgba(255, 255, 255, .9);
+  --shadow-modal: 0 10px 30px rgba(0, 0, 0, .25);
 }
 
 @media (prefers-color-scheme: dark) {

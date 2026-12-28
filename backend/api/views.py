@@ -477,6 +477,11 @@ class FichierPartagesView(APIView):
         email = (request.data.get('email') or request.query_params.get('email') or '').strip().lower()
         if not _email_valide(email):
             return Response({'error': 'Adresse email invalide.'}, status=400)
+        # Le propriétaire est membre du partage storage : retirer sa propre adresse
+        # lui couperait la lecture de son fichier (de tout son dossier, si le
+        # fichier y est encore), sans moyen de la rétablir.
+        if email == (request.user.email or '').lower():
+            return Response({'error': 'Vous êtes propriétaire de ce fichier.'}, status=400)
         # Storage AVANT la ligne Partage, dans l'autre sens qu'à la création :
         # tant que le ShareMember existe, l'accès direct reste ouvert — retirer
         # la ligne Partage en premier ferait croire au propriétaire que l'accès

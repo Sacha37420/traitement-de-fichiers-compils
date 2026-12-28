@@ -233,6 +233,18 @@ class PartageReglesTests(SocleTestCase):
             self.assertEqual(self.partager(self.alice, self.f, email).status_code, 400)
         self.assertFalse(Partage.objects.exists())
 
+    def test_on_ne_retire_pas_son_propre_acces(self):
+        # Le propriétaire est membre du partage storage de son fichier ; « retirer
+        # le partage » à sa propre adresse lui couperait la lecture, et le partage
+        # à soi-même étant refusé, rien dans l'app ne la lui rendrait.
+        for email in ('alice@exemple.org', ' ALICE@exemple.org '):
+            with self.subTest(email=email):
+                resp = self.alice.delete(f'/api/fichiers/{self.f.pk}/partages/',
+                                         {'email': email}, format='json')
+                self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.reseau.membres(self.f.storage_namespace), {'alice@exemple.org': 'read'})
+        self.assertEqual(self.reseau.journal[self.avant:], [])
+
     def test_partager_deux_fois_ne_cree_qu_une_ligne(self):
         for email in ('bob@exemple.org', 'BOB@exemple.org'):
             resp = self.partager(self.alice, self.f, email)
