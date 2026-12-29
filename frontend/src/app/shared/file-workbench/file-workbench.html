@@ -112,7 +112,13 @@
               [title]="isAuthenticated ? '' : 'Connectez-vous pour enregistrer sur le serveur'"
               (click)="push(f)"
             >Enregistrer</button>
-            <button type="button" class="btn btn-danger btn-sm" (click)="remove(f.id)">Supprimer</button>
+            @if (confirmRemove() === f.id) {
+              <span class="confirm">Retirer ce fichier et son travail ?</span>
+              <button type="button" class="btn btn-danger btn-sm" (click)="remove(f.id)">Oui, retirer</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="confirmRemove.set(null)">Annuler</button>
+            } @else {
+              <button type="button" class="btn btn-danger btn-sm" (click)="confirmRemove.set(f.id)">Supprimer</button>
+            }
           </div>
         </div>
       }

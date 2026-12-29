@@ -67,6 +67,8 @@ export class FileWorkbenchComponent {
   loginModal = signal(false);
   /** « Vider » demande confirmation : le travail non enregistré serait perdu. */
   confirmClear = signal(false);
+  /** Identifiant de la carte dont « Supprimer » attend confirmation. */
+  confirmRemove = signal<string | null>(null);
 
   selectedFiles = computed(() => this.files().filter((f) => this.selected().has(f.id)));
   collectionOps = computed(() => this.registry.collectionOpsFor(this.selectedFiles()));
@@ -208,6 +210,7 @@ export class FileWorkbenchComponent {
 
   // ── Liste ─────────────────────────────────────────────────────────────────
   remove(id: string): void {
+    this.confirmRemove.set(null);
     const s = new Set(this.selected());
     s.delete(id);
     this.selected.set(s);
