@@ -2,7 +2,7 @@
   <div class="modal" (click)="$event.stopPropagation()">
     <header class="modal-head">
       <h3>Pages — {{ file.name }}</h3>
-      <button type="button" class="btn btn-ghost btn-sm" (click)="cancelled.emit()">✕</button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="cancelled.emit()" aria-label="Fermer" title="Fermer">✕</button>
     </header>
 
     <div class="pm-body">

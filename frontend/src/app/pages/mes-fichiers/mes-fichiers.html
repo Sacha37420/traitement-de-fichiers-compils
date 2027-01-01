@@ -12,8 +12,8 @@
   } @else {
 
     <div class="mf-tabs">
-      <button type="button" class="tab" [class.active]="mode() === 'mine'" (click)="setMode('mine')">Mes fichiers</button>
-      <button type="button" class="tab" [class.active]="mode() === 'shared'" (click)="setMode('shared')">Partagés avec moi</button>
+      <button type="button" class="tab" [class.active]="mode() === 'mine'" [attr.aria-pressed]="mode() === 'mine'" (click)="setMode('mine')">Mes fichiers</button>
+      <button type="button" class="tab" [class.active]="mode() === 'shared'" [attr.aria-pressed]="mode() === 'shared'" (click)="setMode('shared')">Partagés avec moi</button>
     </div>
 
     @if (mode() === 'mine' && dossiers().length) {
@@ -98,7 +98,7 @@
                   <td colspan="6">
                     <div class="share-panel">
                       <div class="share-add">
-                        <input type="email" placeholder="email@exemple.com"
+                        <input type="email" placeholder="email@exemple.com" aria-label="Adresse email du destinataire"
                                [ngModel]="shareEmail()" (ngModelChange)="shareEmail.set($event)"
                                (keyup.enter)="addShare(f)" />
                         <button type="button" class="btn btn-primary btn-sm" (click)="addShare(f)">Partager</button>

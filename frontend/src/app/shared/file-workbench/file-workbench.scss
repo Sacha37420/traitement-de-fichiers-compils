@@ -13,6 +13,11 @@
 
 .wb-toolbar .btn-primary { position: relative; overflow: hidden; }
 .wb-toolbar .btn-primary input { position: absolute; inset: 0; opacity: 0; }
+/* Le champ, transparent, couvre le bouton : il reste atteignable au clavier
+   (Tab, puis Entrée ou Espace) ; le contour de focus est porté par le bouton. */
+.wb-toolbar .btn-primary input { cursor: pointer; }
+.wb-toolbar .btn-primary:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wb-toolbar .confirm { color: var(--danger); font-weight: 600; font-size: 14px; }
 
 .wb-hint {
   font-size: 13px;
@@ -88,7 +93,7 @@
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, .75);
+  background: var(--scrim-strong);
   color: var(--on-solid);
 }
 
@@ -96,7 +101,11 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  background: rgba(255, 255, 255, .9);
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper-veil);
   border-radius: 6px;
   padding: 2px 4px;
   display: flex;
@@ -117,6 +126,8 @@
   border-top: 1px solid var(--border);
   background: var(--bg);
 }
+
+.fcard-foot .confirm { flex-basis: 100%; color: var(--danger); font-weight: 600; font-size: 13px; }
 
 .btn-sm { padding: 4px 10px; font-size: 13px; }
 
@@ -141,7 +152,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, .6);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -151,7 +162,7 @@
 .modal-sm {
   background: var(--surface);
   border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  box-shadow: var(--shadow-modal);
   width: min(440px, 96vw);
   max-height: 92vh;
   display: flex;
@@ -167,13 +178,14 @@
 .field { display: flex; flex-direction: column; gap: 6px; }
 .flabel { font-size: 13px; font-weight: 600; }
 .field input[type=text], .field input[type=number], .field input[type=password], .field select {
+  min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: 14px;
 }
 
-.field input[type=color] { width: 48px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); }
+.field input[type=color] { width: 48px; height: 44px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); }
 .range-row { display: flex; align-items: center; gap: 10px; }
 .range-row input[type=range] { flex: 1; }
 .range-val { font-variant-numeric: tabular-nums; color: var(--text-muted); min-width: 42px; }
